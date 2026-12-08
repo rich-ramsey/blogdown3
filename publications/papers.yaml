@@ -1327,6 +1327,36 @@ ramsey2021a:
     osf: 
     github: 
     neurovault:
+
+ramsey2026:
+    type: book
+    title: "Doing Psychological and Brain Science Research: A Field Report On Scientific Workflows"
+    authors:
+        - me
+    year: 2026
+    in_press: 
+    venue: 
+    preprint: 
+    pdf: 
+    supps: 
+    published_url: https://rich-ramsey.github.io/doing-psych-brain-science/
+    doi: 
+    github: https://github.com/rich-ramsey/doing-psych-brain-science
+
+ramsey2026b:
+    type: book
+    title: "A Workflow for Experiment Planning and Data Analysis in Education Research"
+    authors:
+        - me
+    year: 2026
+    in_press: 
+    venue: 
+    preprint: 
+    pdf: 
+    supps: 
+    published_url: https://rich-ramsey.github.io/li-lab-workflow/
+    doi: 
+    github: https://github.com/rich-ramsey/li-lab-workflow
     
 tidoni2024:
     title: "Are humanoid robots perceived as mindless mannequins?"

@@ -7,16 +7,19 @@ engine: knitr
 section-divs: false
 ---
 
-```{r setup, include=FALSE}
+```{r}
+#| label: setup
+#| include: false
+
 # Load necessary tidyverse packages
-library(tidyverse)   # Core tidyverse for data manipulation
-library(yaml)        # For reading YAML data
-library(knitr)       # For R markdown integration
-library(htmltools)   # For HTML generation
-library(glue)        # For string interpolation
+library(tidyverse) # Core tidyverse for data manipulation
+library(yaml) # For reading YAML data
+library(knitr) # For R markdown integration
+library(htmltools) # For HTML generation
+library(glue) # For string interpolation
 
 # Helper function: Creates a readable list from a vector of items
-# Examples: 
+# Examples:
 # - readable_list(c("A", "B")) -> "A and B"
 # - readable_list(c("A", "B", "C")) -> "A, B, and C"
 readable_list <- function(items) {
@@ -44,44 +47,59 @@ button <- function(url, str, icon) {
   )
 }
 
-# button <- function(url, str, icon) {
-#   icon_base <- str_sub(icon, 1, 2)
-  
-#   # Return the button HTML as a string
-#   glue::glue(
-#     '<a class="btn btn-outline-dark btn-sm" href="{url}" target="_blank" rel="noopener noreferrer">
-#       <i class="{icon_base} {icon}" role="img" aria-label="{str}"></i>
-#       {str}
-#     </a>'
-#   )
-# }
+# Helper function: Prints a Bootstrap list group of items, grouped under year headings
+# Parameters:
+# - items_by_year: named list of HTML items, one element per year
+# - prefix: used to build unique heading anchors, e.g. "published" -> #published-2025
+# - empty_msg: text shown when there are no items
+print_by_year <- function(items_by_year, prefix, empty_msg) {
+  if (length(items_by_year) == 0) {
+    cat(empty_msg, "\n\n")
+    return(invisible(NULL))
+  }
+  names(items_by_year) |>
+    sort(decreasing = TRUE) |>
+    walk(function(year) {
+      cat(str_c("### ", year, " {#", prefix, "-", year, "}\n\n"))
+      cat(str_c(
+        "<ul class='list-group list-group-flush'>",
+        str_c(items_by_year[[year]], collapse = "\n"),
+        "</ul>\n\n"
+      ))
+    })
+}
 
 # Read publications data from YAML file
 yaml_data <- read_yaml("papers.yaml")
 
 # STEP 1: Convert YAML data to tibble for tidyverse workflow
-# Using tibbles and tidyverse functions allows us to process the data
-# in a more functional and declarative way
 papers_data <- tibble(
   id = names(yaml_data),
   data = map(yaml_data, identity)
-) %>%
-  # STEP 2: Extract all relevant fields from each paper's data
+) |>
+  # STEP 2: Extract all relevant fields from each entry
   # The %||% operator provides a default value when the left side is NULL
   mutate(
+    # Entry type: "article" (default) or "book"
+    type = map_chr(data, ~ .x$type %||% "article"),
     title = map_chr(data, ~ .x$title),
-    year = map_chr(data, ~ as.character(.x$year)),
+    year = map_chr(data, ~ as.character(.x$year %||% "")),
     authors = map(data, ~ .x$authors %||% list("me")),
     # Replace "me" with proper name in author lists
-    formatted_authors = map(authors, ~ map_chr(.x, function(author) {
-      if (author == "me") "<strong>Richard Ramsey</strong>" else author
-    })),
+    formatted_authors = map(
+      authors,
+      ~ map_chr(.x, function(author) {
+        if (author == "me") "<strong>Richard Ramsey</strong>" else author
+      })
+    ),
     # Create readable author string
     author_str = map_chr(formatted_authors, readable_list),
     # Extract publication details
     venue = map_chr(data, ~ .x$venue %||% ""),
+    publisher = map_chr(data, ~ .x$publisher %||% ""),
     in_press = map_lgl(data, ~ !is.null(.x$in_press)),
     # Extract URL fields
+    website = map_chr(data, ~ .x$website %||% ""),
     preprint = map_chr(data, ~ .x$preprint %||% ""),
     pdf = map_chr(data, ~ .x$pdf %||% ""),
     published_url = map_chr(data, ~ .x$published_url %||% ""),
@@ -89,59 +107,112 @@ papers_data <- tibble(
     github = map_chr(data, ~ .x$github %||% ""),
     neurovault = map_chr(data, ~ .x$neurovault %||% ""),
     conversation = map_chr(data, ~ .x$conversation %||% ""),
-    # Determine if it's a working paper or preprint
-    working_paper = map2_lgl(published_url, in_press, ~ .x == "" && !.y)
+    # Working paper = an article with no published URL that is not in press
+    # (books are never classed as working papers)
+    working_paper = type == "article" & published_url == "" & !in_press
   )
 
-# STEP 3: Create citation strings for each publication
-papers_data <- papers_data %>%
+# STEP 3: Create citation strings for each entry
+papers_data <- papers_data |>
   mutate(
-    # Format citations differently for in-press vs. published papers
-    citation = case_when(
-      in_press ~ str_c(author_str, '. (in press) "', title, '."'),
-      TRUE ~ str_c(author_str, '. (', year, ') "', title, '."')
+    year_str = case_when(
+      in_press ~ "in press",
+      year == "" ~ "n.d.",
+      TRUE ~ year
     ),
-    # Add venue if available
-    citation = if_else(
-      venue != "",
-      str_c(citation, " <em>", venue, "</em>"),
-      citation
+    citation = case_when(
+      # Books: italic title, then publisher (if any)
+      type == "book" ~ str_c(
+        author_str,
+        ". (",
+        year_str,
+        ") <em>",
+        title,
+        "</em>.",
+        if_else(publisher != "", str_c(" ", publisher, "."), "")
+      ),
+      # Articles: quoted title, then italic venue (if any)
+      TRUE ~ str_c(
+        author_str,
+        ". (",
+        year_str,
+        ') "',
+        title,
+        '."',
+        if_else(venue != "", str_c(" <em>", venue, "</em>"), "")
+      )
     )
   )
 
-# STEP 4: Create button HTML for each paper
+# STEP 4: Create button HTML for each entry
 # The pmap function applies a function to multiple parallel vectors/lists
-papers_data <- papers_data %>%
+papers_data <- papers_data |>
   mutate(
-    buttons = pmap(list(
-      preprint = preprint,
-      pdf = pdf,
-      published_url = published_url,
-      osf = osf,
-      github = github,
-      neurovault = neurovault,
-      conversation = conversation
-    ), function(preprint, pdf, published_url, osf, github, neurovault, conversation) {
-      buttons <- c()
-      
-      # Add buttons only for fields that exist
-      if (preprint != "") buttons <- c(buttons, button(preprint, "Preprint", "bi-file-earmark-pdf"))
-      if (pdf != "") buttons <- c(buttons, button(pdf, "pdf", "bi-file-earmark-pdf"))
-      if (published_url != "") buttons <- c(buttons, button(published_url, "doi", "bi-share"))
-      if (osf != "") buttons <- c(buttons, button(osf, "osf", "ai-osf"))
-      if (github != "") buttons <- c(buttons, button(github, "Github", "bi-github"))
-      if (neurovault != "") buttons <- c(buttons, button(neurovault, "NeuroVault", "bi-safe"))
-      if (conversation != "") buttons <- c(buttons, button(conversation, "Conversation", "ai-conversation"))
-      
-      paste(buttons, collapse = " ")
-    })
+    buttons = pmap_chr(
+      list(
+        website = website,
+        preprint = preprint,
+        pdf = pdf,
+        published_url = published_url,
+        osf = osf,
+        github = github,
+        neurovault = neurovault,
+        conversation = conversation
+      ),
+      function(
+        website,
+        preprint,
+        pdf,
+        published_url,
+        osf,
+        github,
+        neurovault,
+        conversation
+      ) {
+        buttons <- c()
+
+        # Add buttons only for fields that exist
+        if (website != "") {
+          buttons <- c(buttons, button(website, "Read online", "bi-book"))
+        }
+        if (preprint != "") {
+          buttons <- c(
+            buttons,
+            button(preprint, "Preprint", "bi-file-earmark-pdf")
+          )
+        }
+        if (pdf != "") {
+          buttons <- c(buttons, button(pdf, "pdf", "bi-file-earmark-pdf"))
+        }
+        if (published_url != "") {
+          buttons <- c(buttons, button(published_url, "doi", "bi-share"))
+        }
+        if (osf != "") {
+          buttons <- c(buttons, button(osf, "osf", "ai-osf"))
+        }
+        if (github != "") {
+          buttons <- c(buttons, button(github, "Github", "bi-github"))
+        }
+        if (neurovault != "") {
+          buttons <- c(buttons, button(neurovault, "NeuroVault", "bi-safe"))
+        }
+        if (conversation != "") {
+          buttons <- c(
+            buttons,
+            button(conversation, "Conversation", "ai-conversation")
+          )
+        }
+
+        paste(buttons, collapse = " ")
+      }
+    )
   )
 
-# STEP 5: Create HTML list items for each paper
-papers_data <- papers_data %>%
+# STEP 5: Create HTML list items for each entry
+papers_data <- papers_data |>
   mutate(
     html_item = str_c(
-      "<li class='list-group-item'>",  # Bootstrap class for list items with dividers
+      "<li class='list-group-item'>", # Bootstrap class for list items with dividers
       citation,
       "<br>",
       buttons,
@@ -149,39 +220,39 @@ papers_data <- papers_data %>%
     )
   )
 
-# STEP 6: Group papers by publication type and year
-# Create two separate lists of papers organized by year
-preprints_by_year <- papers_data %>%
-  filter(working_paper) %>%
-  group_by(year) %>%
-  summarize(items = list(html_item), .groups = "drop") %>%
-  deframe()  # Convert to named list
+# STEP 6: Split entries into books, preprints and published articles
+# Books are a single flat list (newest first); articles are grouped by year
+books <- papers_data |>
+  filter(type == "book") |>
+  arrange(desc(year)) |>
+  pull(html_item)
 
-published_by_year <- papers_data %>%
-  filter(!working_paper) %>%
-  group_by(year) %>%
-  summarize(items = list(html_item), .groups = "drop") %>%
-  deframe()  # Convert to named list
+preprints_by_year <- papers_data |>
+  filter(working_paper) |>
+  group_by(year) |>
+  summarize(items = list(html_item), .groups = "drop") |>
+  deframe() # Convert to named list
+
+published_by_year <- papers_data |>
+  filter(type == "article", !working_paper) |>
+  group_by(year) |>
+  summarize(items = list(html_item), .groups = "drop") |>
+  deframe() # Convert to named list
 ```
 
-## Preprints
+## Books
 
-```{r not-published-year, results='asis', echo=FALSE}
-# Display preprints/working papers sorted by year in reverse chronological order
-if (length(preprints_by_year) > 0) {
-  names(preprints_by_year) %>%
-    sort(decreasing = TRUE) %>%
-    walk(function(year) {
-      # Create year heading with anchor
-      cat(str_c("### ", year, "{#not-published-", year, "}\n\n"))
-      
-      # Create Bootstrap list group with all papers from that year
-      cat(str_c(
-        "<ul class='list-group list-group-flush'>", 
-        str_c(preprints_by_year[[year]], collapse = "\n"), 
-        "</ul>\n\n"
-      ))
-    })
+```{r}
+#| label: books
+#| results: asis
+
+# Display books as a single list (no year headings)
+if (length(books) > 0) {
+  cat(str_c(
+    "<ul class='list-group list-group-flush'>",
+    str_c(books, collapse = "\n"),
+    "</ul>\n\n"
+  ))
 } else {
   cat("None at the moment.\n\n")
 }
@@ -189,25 +260,24 @@ if (length(preprints_by_year) > 0) {
 
 ------------------------------------------------------------------------
 
+## Preprints
+
+```{r}
+#| label: not-published-year
+#| results: asis
+
+# Display preprints/working papers sorted by year in reverse chronological order
+print_by_year(preprints_by_year, "not-published", "None at the moment.")
+```
+
+------------------------------------------------------------------------
+
 ## Published
 
-```{r published-year, results='asis', echo=FALSE}
+```{r}
+#| label: published-year
+#| results: asis
+
 # Display published papers sorted by year in reverse chronological order
-if (length(published_by_year) > 0) {
-  names(published_by_year) %>%
-    sort(decreasing = TRUE) %>%
-    walk(function(year) {
-      # Create year heading with anchor
-      cat(str_c("### ", year, "{#published-", year, "}\n\n"))
-      
-      # Create Bootstrap list group with all papers from that year
-      cat(str_c(
-        "<ul class='list-group list-group-flush'>", 
-        str_c(published_by_year[[year]], collapse = "\n"), 
-        "</ul>\n\n"
-      ))
-    })
-} else {
-  cat("No published papers available.\n\n")
-}
+print_by_year(published_by_year, "published", "No published papers available.")
 ```
