@@ -9,6 +9,7 @@
 # want e.g., pdf, neurovault and other stuff, so I'd have to add things anyway. 
 # Note 3: Papers are listed by first author surname (but they can be in any order).
 # Note 4: just add a new chunk when you want to add a paper.
+# Note 5: The "doi" button uses published_url. The doi field is not displayed.
 
 # inpress_test:
 #     title: "Testing the in press system"
@@ -1339,8 +1340,9 @@ ramsey2026:
     preprint: 
     pdf: 
     supps: 
-    published_url: https://rich-ramsey.github.io/doing-psych-brain-science/
-    doi: https://doi.org/10.5281/zenodo.25280063
+    website: https://rich-ramsey.github.io/doing-psych-brain-science/
+    published_url: https://doi.org/10.5281/zenodo.25280063
+    doi: 
     github: https://github.com/rich-ramsey/doing-psych-brain-science
 
 ramsey2026b:
