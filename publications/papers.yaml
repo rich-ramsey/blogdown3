@@ -1330,7 +1330,7 @@ ramsey2021a:
 
 ramsey2026:
     type: book
-    title: "Doing Psychological and Brain Science Research: A Field Report On Scientific Workflows"
+    title: "Doing Psychological and Brain Science Research: A Field Report on Scientific Workflows"
     authors:
         - me
     year: 2026
@@ -1340,7 +1340,7 @@ ramsey2026:
     pdf: 
     supps: 
     published_url: https://rich-ramsey.github.io/doing-psych-brain-science/
-    doi: 
+    doi: https://doi.org/10.5281/zenodo.25280063
     github: https://github.com/rich-ramsey/doing-psych-brain-science
 
 ramsey2026b:
