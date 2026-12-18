@@ -926,6 +926,23 @@ panis2025:
     github: https://github.com/sven-panis/Tutorial_Event_History_Analysis
     neurovault:
 
+panis2026:
+    title: "Estimating sequential temporal states of cognitive control"
+    authors:
+        - Sven Panis
+        - me
+    year: 2026
+    in_press: 
+    venue: 
+    preprint: https://doi.org/10.31234/3x9wx
+    pdf: 
+    supps: 
+    published_url: 
+    doi: 
+    osf: 
+    github: https://github.com/cbs-lab/interference-paradigms
+    neurovault:
+
 parker2023:
     title: "What Can Evidence Accumulation Modelling Tell Us about Human Social Cognition?"
     authors:
